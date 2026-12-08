@@ -41,6 +41,8 @@ class Dashboard(private val ctx: Context) {
     private val ddns = Ddns(ctx)
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
+    private val serviceRegistry = ServiceRegistry(ctx)
+    private val kiriInstaller = KiriInstaller(ctx)
 
     fun start() {
         http.start()
@@ -282,6 +284,48 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
+            // --- Kiri endpoints ---
+            r.method == "GET" && seg == listOf("kiri", "status") -> Response.json(kiriStatus())
+            r.method == "GET" && seg == listOf("kiri", "capabilities") -> Response.json(kiriCapabilities())
+            r.method == "POST" && seg == listOf("kiri", "start") -> kiriStart()
+            r.method == "POST" && seg == listOf("kiri", "stop") -> kiriStop()
+            r.method == "POST" && seg == listOf("kiri", "restart") -> kiriRestart()
+            r.method == "GET" && seg == listOf("kiri", "containers") -> Response.json(kiriContainers())
+            r.method == "POST" && seg == listOf("kiri", "container", "create") -> createContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "start") -> startContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "stop") -> stopContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "remove") -> removeContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "exec") -> execContainer(r)
+            r.method == "GET" && seg.size == 3 && seg[0] == "kiri" && seg[1] == "container" && seg[2] == "logs" -> containerLogs(seg[1]?.toIntOrNull() ?: return Response.error(400, "missing container id"))
+            r.method == "GET" && seg.size == 3 && seg[0] == "kiri" && seg[1] == "container" && seg[2] == "inspect" -> containerInspect(seg[1]?.toIntOrNull() ?: return Response.error(400, "missing container id"))
+            r.method == "GET" && seg == listOf("kiri", "images") -> Response.json(kiriImages())
+            r.method == "POST" && seg == listOf("kiri", "image", "pull") -> pullImage(r)
+            r.method == "POST" && seg == listOf("kiri", "image", "remove") -> removeImage(r)
+            r.method == "POST" && seg == listOf("kiri", "compose", "import") -> importCompose(r)
+
+            // --- Kiri Installer endpoints ---
+            r.method == "GET" && seg == listOf("kiri", "install", "status") -> Response.json(kiriInstallStatus())
+            r.method == "POST" && seg == listOf("kiri", "install", "check") -> kiriInstallCheck()
+            r.method == "POST" && seg == listOf("kiri", "install", "run") -> kiriInstallRun()
+            r.method == "POST" && seg == listOf("kiri", "install", "uninstall") -> kiriInstallUninstall()
+
+            // --- Service Registry endpoints ---
+            r.method == "GET" && seg == listOf("services", "registry") -> Response.json(serviceRegistry())
+            r.method == "GET" && seg.size == 2 && seg[0] == "services" && seg[1] == "registry" -> Response.json(serviceRegistry())
+            r.method == "GET" && seg.size == 3 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "by-runtime" -> Response.json(serviceRegistryByRuntime())
+            r.method == "GET" && seg.size == 3 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "by-owner" -> Response.json(serviceRegistryByOwner())
+            r.method == "GET" && seg.size == 3 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "states" -> Response.json(serviceRegistryStates())
+            r.method == "GET" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "service" -> serviceRegistryService(seg[3])
+            r.method == "GET" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "service" && seg[3] == "state" -> serviceRegistryServiceState(seg[3]?.toIntOrNull() ?: return Response.error(400, "missing service id"))
+            r.method == "POST" && seg.size == 3 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "register" -> registerService(r)
+            r.method == "POST" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "service" && seg[3] == "unregister" -> unregisterService(seg[3]?.toIntOrNull() ?: return Response.error(400, "missing service id"))
+            r.method == "POST" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "service" && seg[3] == "update" -> updateService(r)
+            r.method == "POST" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "service" && seg[3] == "state" -> updateServiceState(r)
+            r.method == "GET" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "port" && seg[3] == "allocate" -> allocatePort()
+            r.method == "POST" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "port" && seg[3] == "release" -> releasePort(r)
+            r.method == "GET" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "port" && seg[3] == "conflicts" -> portConflicts(seg[3]?.toIntOrNull() ?: return Response.error(400, "missing service id"))
+            r.method == "GET" && seg.size == 4 && seg[0] == "services" && seg[1] == "registry" && seg[2] == "dependencies" && seg[3] == "check" -> checkDependencies(seg[3]?.toIntOrNull() ?: return Response.error(400, "missing service id"))
+
             else -> Response.error(404, "no such endpoint")
         }
     }
@@ -623,6 +667,453 @@ class Dashboard(private val ctx: Context) {
             else -> return Response.error(400, "unknown action $action")
         }
         return Response.ok()
+    }
+
+    // --- Kiri ---------------------------------------------------------------------------
+
+    private val kiriRuntime by lazy { KiriRuntimeManager(ctx) }
+    private val kiriEngine by lazy { KiriEngineAdapter(ctx) }
+    private val kiriDetector by lazy { KiriCapabilityDetector(ctx) }
+
+    private fun kiriStatus(): JSONObject {
+        return kiriRuntime.getStatus().let { s ->
+            JSONObject()
+                .put("available", s.available)
+                .put("running", s.running)
+                .put("version", s.version ?: JSONObject.NULL)
+                .put("uptimeMillis", s.uptimeMillis)
+                .put("memoryUsageMb", s.memoryUsageMb)
+                .put("containerCount", s.containerCount)
+                .put("runningCount", s.runningCount)
+                .put("error", s.error ?: JSONObject.NULL)
+        }
+    }
+
+    private fun kiriCapabilities(): JSONObject {
+        val result = kiriDetector.detect()
+        return JSONObject()
+            .put("clone3", result.clone3)
+            .put("userNamespaces", result.userNamespaces)
+            .put("pidNamespaces", result.pidNamespaces)
+            .put("mountNamespaces", result.mountNamespaces)
+            .put("networkNamespaces", result.networkNamespaces)
+            .put("cgroupV2", result.cgroupV2)
+            .put("overlayFs", result.overlayFs)
+            .put("seccomp", result.seccomp)
+            .put("kernelVersion", result.kernelVersion)
+            .put("restrictions", jsonArray(result.restrictions))
+    }
+
+    // --- Kiri Installer ---------------------------------------------------------------------------
+
+    private val kiriInstaller by lazy { KiriInstaller(ctx) }
+
+    private fun kiriInstallStatus(): JSONObject {
+        return kiriInstaller.getStatus()
+    }
+
+    private fun kiriInstallCheck(): Response {
+        val result = kiriInstaller.checkCompatibility()
+        return Response.json(result.toJson())
+    }
+
+    private fun kiriInstallRun(): Response {
+        return if (kiriInstaller.install()) {
+            Response.ok()
+        } else {
+            Response.error(500, "Installation failed")
+        }
+    }
+
+    private fun kiriInstallUninstall(): Response {
+        return if (kiriInstaller.uninstall()) {
+            Response.ok()
+        } else {
+            Response.error(500, "Uninstall failed")
+        }
+    }
+
+    // --- Service Registry ---------------------------------------------------------------------------
+
+    private fun serviceRegistry(): JSONObject {
+        val registry = serviceRegistry
+        val services = registry.getAllServices()
+        return JSONObject()
+            .put("total", services.size)
+            .put("byRuntime", JSONObject(
+                ServiceRuntime.values().map { rt ->
+                    rt.name to registry.getServicesByRuntime(rt).size
+                }.toMap()
+            ))
+            .put("byOwner", JSONObject(
+                services.groupBy { it.runtimeOwner }.mapValues { (_, v) -> v.size }
+            ))
+            .put("services", services.map { it.toJson() })
+    }
+
+    private fun serviceRegistryByRuntime(): JSONObject {
+        val registry = serviceRegistry
+        return JSONObject(
+            ServiceRuntime.values().map { rt ->
+                rt.name to JSONObject()
+                    .put("count", registry.getServicesByRuntime(rt).size)
+                    .put("services", registry.getServicesByRuntime(rt).map { it.toJson() })
+            }.toMap()
+        )
+    }
+
+    private fun serviceRegistryByOwner(): JSONObject {
+        val registry = serviceRegistry
+        val services = registry.getAllServices()
+        return JSONObject(
+            services.groupBy { it.runtimeOwner }.map { (owner, svcs) ->
+                owner to JSONObject()
+                    .put("count", svcs.size)
+                    .put("services", svcs.map { it.toJson() })
+            }.toMap()
+        )
+    }
+
+    private fun serviceRegistryStates(): JSONObject {
+        val registry = serviceRegistry
+        val states = registry.getAllStates()
+        return JSONObject()
+            .put("states", states.map { it.toJson() })
+            .put("summary", JSONObject(
+                ServiceHealth.values().map { h ->
+                    h.name to states.count { it.health == h }
+                }.toMap()
+            ))
+    }
+
+    private fun serviceRegistryService(serviceId: String): Response {
+        val registry = serviceRegistry
+        val service = registry.getService(serviceId)
+            ?: return Response.error(404, "Service not found: $serviceId")
+        val state = registry.getState(serviceId)
+        return Response.json(JSONObject()
+            .put("service", service.toJson())
+            .put("state", state?.toJson() ?: JSONObject())
+        )
+    }
+
+    private fun serviceRegistryServiceState(serviceId: String): Response {
+        val registry = serviceRegistry
+        val state = registry.getState(serviceId)
+            ?: return Response.error(404, "Service state not found: $serviceId")
+        return Response.json(state.toJson())
+    }
+
+    private fun registerService(r: Request): Response {
+        val registry = serviceRegistry
+        val body = r.json()
+        return try {
+            val service = parseServiceFromJson(body)
+            if (registry.register(service)) {
+                Response.json(service.toJson().put("registered", true))
+            } else {
+                Response.error(500, "Registration failed")
+            }
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid service definition")
+        } catch (e: Exception) {
+            Response.error(500, "Registration failed: ${e.message}")
+        }
+    }
+
+    private fun unregisterService(serviceId: String): Response {
+        val registry = serviceRegistry
+        return if (registry.unregister(serviceId)) {
+            Response.json(JSONObject().put("unregistered", true).put("serviceId", serviceId))
+        } else {
+            Response.error(404, "Service not found: $serviceId")
+        }
+    }
+
+    private fun updateService(r: Request): Response {
+        val registry = serviceRegistry
+        val body = r.json()
+        return try {
+            val service = parseServiceFromJson(body)
+            if (registry.update(service)) {
+                Response.json(service.toJson().put("updated", true))
+            } else {
+                Response.error(404, "Service not found: ${service.id}")
+            }
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid service definition")
+        } catch (e: Exception) {
+            Response.error(500, "Update failed: ${e.message}")
+        }
+    }
+
+    private fun updateServiceState(r: Request): Response {
+        val registry = serviceRegistry
+        val body = r.json()
+        val serviceId = body.optString("serviceId")
+        if (serviceId.isBlank()) return Response.error(400, "Missing serviceId")
+
+        val state = ServiceState(
+            serviceId = serviceId,
+            health = ServiceHealth.valueOf(body.optString("health", "UNKNOWN")),
+            pid = body.optInt("pid", 0),
+            startedAt = body.optLong("startedAt", 0),
+            stoppedAt = body.optLong("stoppedAt", 0),
+            restartCount = body.optInt("restartCount", 0),
+            lastError = body.optString("lastError").takeIf { it.isNotBlank() },
+            resourceUsage = body.optJSONObject("resourceUsage")?.let { parseResourceUsage(it) } ?: ResourceUsage(),
+            allocatedPorts = body.optJSONArray("allocatedPorts")?.let { arr ->
+                (0 until arr.length()).map { parsePort(arr.getJSONObject(it)) }
+            } ?: emptyList(),
+            metadata = body.optJSONObject("metadata")?.let { parseStringMap(it) } ?: emptyMap()
+        )
+
+        return if (registry.updateState(state)) {
+            Response.json(state.toJson().put("updated", true))
+        } else {
+            Response.error(404, "Service not found: $serviceId")
+        }
+    }
+
+    private fun allocatePort(): Response {
+        val registry = serviceRegistry
+        return try {
+            val port = registry.allocatePort()
+            Response.json(JSONObject().put("port", port).put("allocated", true))
+        } catch (e: Exception) {
+            Response.error(500, e.message ?: "Failed to allocate port")
+        }
+    }
+
+    private fun releasePort(r: Request): Response {
+        val registry = serviceRegistry
+        val body = r.json()
+        val port = body.optInt("port", 0)
+        if (port == 0) return Response.error(400, "Missing port")
+        registry.releasePort(port)
+        return Response.json(JSONObject().put("released", true).put("port", port))
+    }
+
+    private fun portConflicts(serviceId: String): Response {
+        val registry = serviceRegistry
+        val service = registry.getService(serviceId)
+            ?: return Response.error(404, "Service not found: $serviceId")
+        val conflicts = registry.getPortConflicts(service)
+        return Response.json(JSONObject().put("conflicts", conflicts))
+    }
+
+    private fun checkDependencies(serviceId: String): Response {
+        val registry = serviceRegistry
+        val service = registry.getService(serviceId)
+            ?: return Response.error(404, "Service not found: $serviceId")
+
+        val results = service.dependencies.map { dep ->
+            val depService = registry.getService(dep.serviceId)
+            val depState = depService?.let { registry.getState(it.id) }
+            JSONObject()
+                .put("serviceId", dep.serviceId)
+                .put("required", dep.required)
+                .put("condition", dep.condition)
+                .put("exists", depService != null)
+                .put("state", depState?.toJson() ?: JSONObject())
+                .put("satisfied", depService != null && depState?.health == ServiceHealth.HEALTHY)
+        }
+
+        val allSatisfied = results.all { it.optBoolean("satisfied") }
+        return Response.json(JSONObject()
+            .put("serviceId", serviceId)
+            .put("allSatisfied", allSatisfied)
+            .put("dependencies", results)
+        )
+    }
+
+    private fun parseServiceFromJson(body: JSONObject): UnifiedService {
+        val runtime = ServiceRuntime.valueOf(body.getString("runtime"))
+        val startupPolicy = StartupPolicy.valueOf(body.optString("startupPolicy", "MANUAL"))
+        val ports = body.optJSONArray("ports")?.let { arr ->
+            (0 until arr.length()).map { parsePort(arr.getJSONObject(it)) }
+        } ?: emptyList()
+        val volumes = body.optJSONArray("volumes")?.let { arr ->
+            (0 until arr.length()).map { parseVolume(arr.getJSONObject(it)) }
+        } ?: emptyList()
+        val dependencies = body.optJSONArray("dependencies")?.let { arr ->
+            (0 until arr.length()).map { parseDependency(arr.getJSONObject(it)) }
+        } ?: emptyList()
+        val resourceLimits = body.optJSONObject("resourceLimits")?.let { parseResourceLimits(it) } ?: ResourceLimits()
+        val labels = body.optJSONObject("labels")?.let { parseStringMap(it) } ?: emptyMap()
+        val annotations = body.optJSONObject("annotations")?.let { parseStringMap(it) } ?: emptyMap()
+
+        return UnifiedService(
+            id = body.getString("id"),
+            name = body.getString("name"),
+            description = body.getString("description"),
+            runtime = runtime,
+            runtimeOwner = body.getString("runtimeOwner"),
+            version = body.optString("version", ""),
+            runtimeVersion = body.optString("runtimeVersion", ""),
+            ports = ports,
+            volumes = volumes,
+            dataDir = body.optString("dataDir", ""),
+            configDir = body.optString("configDir", ""),
+            startupPolicy = startupPolicy,
+            dependencies = dependencies,
+            healthCheck = body.optString("healthCheck", ""),
+            resourceLimits = resourceLimits,
+            labels = labels,
+            annotations = annotations
+        )
+    }
+
+    private fun parsePort(obj: JSONObject): PortAllocation = PortAllocation(
+        internalPort = obj.getInt("internalPort"),
+        externalPort = obj.optInt("externalPort").takeIf { it > 0 },
+        protocol = obj.optString("protocol", "tcp"),
+        bindAddress = obj.optString("bindAddress", "0.0.0.0")
+    )
+
+    private fun parseVolume(obj: JSONObject): VolumeMount = VolumeMount(
+        hostPath = obj.getString("hostPath"),
+        containerPath = obj.getString("containerPath"),
+        readOnly = obj.optBoolean("readOnly", false),
+        type = obj.optString("type", "bind")
+    )
+
+    private fun parseDependency(obj: JSONObject): ServiceDependency = ServiceDependency(
+        serviceId = obj.getString("serviceId"),
+        required = obj.optBoolean("required", true),
+        condition = obj.optString("condition", "healthy")
+    )
+
+    private fun parseResourceLimits(obj: JSONObject): ResourceLimits = ResourceLimits(
+        cpuMillis = obj.getLong("cpuMillis"),
+        memoryBytes = obj.getLong("memoryBytes"),
+        storageBytes = obj.getLong("storageBytes"),
+        maxOpenFiles = obj.getInt("maxOpenFiles"),
+        networkBandwidthKbps = obj.getLong("networkBandwidthKbps")
+    )
+
+    private fun parseStringMap(obj: JSONObject): Map<String, String> {
+        return obj.keys().asSequence().associateWith { obj.getString(it) }
+    }
+
+    private fun parseResourceUsage(obj: JSONObject): ResourceUsage = ResourceUsage(
+        cpuPercent = obj.getDouble("cpuPercent"),
+        memoryBytes = obj.getLong("memoryBytes"),
+        storageBytes = obj.getLong("storageBytes"),
+        networkRxBytes = obj.getLong("networkRxBytes"),
+        networkTxBytes = obj.getLong("networkTxBytes"),
+        openFiles = obj.getInt("openFiles"),
+        timestamp = obj.getLong("timestamp")
+    )
+
+    // --- Kiri ---------------------------------------------------------------------------
+
+    private fun kiriContainers(): JSONObject {
+        val containers = kiriEngine.listContainers()
+        return JSONObject().put("containers", jsonArray(containers.map { c ->
+            JSONObject()
+                .put("id", c.id)
+                .put("name", c.name)
+                .put("image", c.image)
+                .put("status", c.status.name)
+                .put("ports", jsonArray(c.ports.map { p ->
+                    JSONObject().put("privatePort", p.privatePort).put("publicPort", p.publicPort).put("protocol", p.protocol)
+                }))
+                .put("created", c.created)
+                .put("labels", JSONObject(c.labels))
+                .put("state", JSONObject(c.state))
+        }))
+    }
+
+    private fun createContainer(r: Request): Response {
+        val body = r.json()
+        // Parse body into KiriContainerSpec
+        // For now, return not implemented
+        Response.error(501, "Not yet implemented")
+    }
+
+    private fun startContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.startContainer(id)) Response.ok() else Response.error(500, "Failed to start container")
+    }
+
+    private fun stopContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.stopContainer(id)) Response.ok() else Response.error(500, "Failed to stop container")
+    }
+
+    private fun removeContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        val force = body.optBoolean("force", true)
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.removeContainer(id, force)) Response.ok() else Response.error(500, "Failed to remove container")
+    }
+
+    private fun execContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        val cmd = body.optJSONArray("cmd")?.let { arr ->
+            (0 until arr.length()).map { arr.getString(it) }
+        } ?: return Response.error(400, "missing command")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        val result = kiriEngine.execContainer(id, cmd)
+        if (result.isSuccess) Response.json(JSONObject().put("output", result.getOrNull()))
+        else Response.error(500, result.error ?: "Exec failed")
+    }
+
+    private fun containerLogs(id: String): Response {
+        val logs = kiriEngine.getLogs(id)
+        return Response.json(JSONObject().put("logs", jsonArray(logs)))
+    }
+
+    private fun containerInspect(id: String): Response {
+        val result = kiriEngine.inspectContainer(id)
+        if (result.isSuccess) Response.json(result.getOrNull()!!.toJson())
+        else Response.error(404, result.error ?: "Container not found")
+    }
+
+    private fun kiriImages(): JSONObject {
+        val images = kiriEngine.listImages()
+        return JSONObject().put("images", jsonArray(images.map { img ->
+            JSONObject()
+                .put("name", img.name)
+                .put("id", img.id)
+                .put("repo", img.repo)
+                .put("tag", img.tag)
+                .put("architecture", img.architecture)
+                .put("size", img.size ?: JSONObject.NULL)
+                .put("created", img.created ?: JSONObject.NULL)
+                .put("status", img.status.name)
+        }))
+    }
+
+    private fun pullImage(r: Request): Response {
+        val body = r.json()
+        val ref = body.optString("ref")
+        if (ref.isEmpty()) return Response.error(400, "missing image reference")
+        // Note: pullImage is async in real implementation
+        if (kiriEngine.pullImage(ref, { Log.d("Kiri", "pull: $it") })) Response.ok() else Response.error(500, "Failed to pull image")
+    }
+
+    private fun removeImage(r: Request): Response {
+        val body = r.json()
+        val name = body.optString("name")
+        if (name.isEmpty()) return Response.error(400, "missing image name")
+        // Not implemented in engine yet
+        Response.error(501, "Not yet implemented")
+    }
+
+    private fun importCompose(r: Request): Response {
+        val body = r.json()
+        val yaml = body.optString("yaml")
+        if (yaml.isEmpty()) return Response.error(400, "missing compose YAML")
+        // Not implemented in engine yet
+        Response.error(501, "Not yet implemented")
     }
 
     // --- moving apps between phones ----------------------------------------------------------
