@@ -1,0 +1,26 @@
+# On/off switches for memory-heavy services. "Off" survives restarts; see /usr/local/bin/service-power.
+command_line:
+  - switch:
+      name: OmniRoute
+      unique_id: power_omniroute
+      command_on: "sh /usr/local/bin/service-power omniroute on"
+      command_off: "sh /usr/local/bin/service-power omniroute off"
+      command_state: "sh /usr/local/bin/service-power omniroute state"
+      value_template: "{{ value == 'on' }}"
+      icon: mdi:router-network
+  - switch:
+      name: FreeLLMAPI
+      unique_id: power_freellmapi
+      command_on: "sh /usr/local/bin/service-power freellmapi on"
+      command_off: "sh /usr/local/bin/service-power freellmapi off"
+      command_state: "sh /usr/local/bin/service-power freellmapi state"
+      value_template: "{{ value == 'on' }}"
+      icon: mdi:robot
+  - switch:
+      name: ESPHome
+      unique_id: power_esphome
+      command_on: "sh /usr/local/bin/service-power esphome on"
+      command_off: "sh /usr/local/bin/service-power esphome off"
+      command_state: "sh /usr/local/bin/service-power esphome state"
+      value_template: "{{ value == 'on' }}"
+      icon: mdi:chip
