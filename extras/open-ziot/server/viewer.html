@@ -1,0 +1,210 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Open ZIOT</title>
+<style>
+:root{--bg:#0b1016;--panel:#141b24;--raised:#1c2531;--line:#273341;--text:#e8eef5;--muted:#8d9fb2;--accent:#4c9bf5;--ok:#3ccf8b;--bad:#ff6b6b;--warn:#ffc35c;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 20px;background:rgba(11,16,22,.94);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.brand i{width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(76,155,245,.2)}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+nav a,nav button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);text-decoration:none;font:inherit;cursor:pointer}
+nav a.active{background:#1f3550;border-color:var(--accent)}
+nav .dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}nav .dot.live{background:var(--ok)}
+main{max-width:1280px;margin:0 auto;padding:20px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 370px;grid-template-areas:"grid grid" "view side" "files files"}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr);grid-template-areas:"grid" "view" "side" "files";padding:12px;gap:14px}header{padding:10px 12px}}
+#grid{grid-area:grid;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+#grid figure{margin:0;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:8px}
+#grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border-radius:9px}
+#grid figcaption{margin:6px 4px 0;font-weight:600}
+.view{grid-area:view;min-width:0}.side{grid-area:side;display:grid;gap:20px;align-content:start}#filesCard{grid-area:files}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 14px;font-weight:700}
+h3{font-size:15px;margin:0}
+.stage{position:relative;background:#000;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stage img{display:block;width:100%;height:auto;min-height:280px;max-height:74vh;object-fit:contain}
+.stage:fullscreen img{max-height:100vh;height:100vh}
+.placeholder{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:600;pointer-events:none}
+.badge,.rec{position:absolute;top:12px;display:flex;align-items:center;gap:8px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.03em}
+.badge{left:12px;background:rgba(0,0,0,.62)}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.badge.live .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(60,207,139,.25)}.badge.down .dot{background:var(--bad)}
+.badge small{font-weight:500;color:#c9d4df;font-size:12px}
+.rec{right:12px;background:rgba(220,38,38,.92);color:#fff}
+.rec::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button,select,.button,input[type=text],input[type=number]{font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:10px;min-height:42px}
+button,.button{padding:8px 15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px}
+button:hover,.button:hover,select:hover{border-color:#40536a}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{padding:8px 10px;cursor:pointer}
+input[type=text]{padding:8px 11px;width:100%}
+input[type=number]{width:78px;padding:6px 8px;min-height:36px;text-align:right}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.primary{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:700}
+.on{background:#3a1518;border-color:var(--bad);color:#ffd5d5}
+.lit{background:#1f3550;border-color:var(--accent)}
+.danger{color:#ffb4b4}
+.muted{color:var(--muted)}.small{font-size:13px}
+#message{min-height:1.5em;margin:10px 2px 0;color:var(--ok)}#message.bad{color:var(--warn)}
+.status-line{margin:0 0 14px;font-weight:600}
+.detector{padding:12px 0;border-top:1px solid var(--line)}.detector:first-of-type{border-top:0;padding-top:0}
+.detector.disabled .meter{opacity:.35}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row label{display:flex;align-items:center;gap:9px;cursor:pointer}
+.row .grow{flex:1}
+.meter{position:relative;height:10px;margin:10px 0 6px;border-radius:99px;background:#0b1016;border:1px solid var(--line);overflow:visible}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:var(--ok);transition:width .4s}
+.meter .fill.hot{background:var(--warn)}
+.meter .mark{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;border-radius:2px;background:var(--text)}
+.value{font-variant-numeric:tabular-nums;min-width:68px;text-align:right}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+form .actions,.actions{display:flex;gap:8px;flex-wrap:wrap}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:600}
+.stack>*{margin:10px 0}
+.file{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.file:first-child{border-top:0}
+.file .icon{font-size:22px}.file .actions{justify-content:flex-end}
+.file video,.file img{grid-column:1/-1;display:block;max-width:100%;max-height:420px;border-radius:9px;background:#000;margin-top:8px}
+@media(max-width:600px){.file{grid-template-columns:auto 1fr}.file .actions{grid-column:1/-1;justify-content:flex-start}}
+.unknown{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--raised);border-radius:10px;padding:8px 12px;margin:8px 0}
+footer{max-width:1280px;margin:0 auto;padding:0 20px 28px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+</style>
+<header><div class="brand"><i></i><span id="title">Open ZIOT</span></div><nav id="cameraBar" aria-label="Cameras"></nav></header>
+<main>
+<div id="grid" hidden></div>
+<section class="view" aria-label="Live view">
+<div class="stage" id="stage"><img id="picture" alt="Live camera view"><div class="placeholder" id="placeholder">Connecting to camera…</div>
+<div class="badge" id="badge" role="status"><span class="dot"></span><span id="badgeText">CONNECTING</span><small id="badgeInfo"></small></div>
+<div class="rec" id="recBadge" hidden>REC <span id="recTime">0:00</span></div></div>
+<div class="toolbar">
+<button id="recordButton" type="button" class="primary">⏺ Record</button>
+<button id="photoButton" type="button">📷 Photo</button>
+<button id="audioButton" type="button" aria-pressed="false">🔇 Audio</button>
+<select id="nightVision" aria-label="Night vision"><option value="">🌙 Night vision</option><option value="0">🌙 Off</option><option value="1">🌙 On</option><option value="2">🌙 Auto</option></select>
+<button id="fullscreenButton" type="button">⛶ Fullscreen</button>
+</div>
+<p id="message" role="status"></p><p class="muted small" id="audioStatus"></p>
+</section>
+<aside class="side">
+<section class="card"><h2>Detection</h2>
+<p class="status-line" id="recordStatus">Loading…</p>
+<form id="settingsForm">
+<div class="detector" id="motionRow"><div class="row"><label><input id="motion" type="checkbox"> Motion</label><span class="grow"></span><span class="value" id="motionValue">–</span></div>
+<div class="meter" aria-hidden="true"><span class="fill" id="motionFill"></span><span class="mark" id="motionMark"></span></div>
+<div class="field"><span class="muted small">Trigger at</span><span><input id="motionPercent" type="number" min="1" max="100" value="10" aria-label="Motion threshold"> % changed</span></div></div>
+<div class="detector" id="noiseRow"><div class="row"><label><input id="noise" type="checkbox"> Noise</label><span class="grow"></span><span class="value" id="noiseValue">–</span></div>
+<div class="meter" aria-hidden="true"><span class="fill" id="noiseFill"></span><span class="mark" id="noiseMark"></span></div>
+<div class="field"><span class="muted small">Trigger at</span><span><input id="noiseDb" type="number" min="-80" max="-5" value="-35" aria-label="Noise threshold"> dBFS</span></div></div>
+<div class="detector"><div class="field"><label class="row"><input id="interval" type="checkbox"> Photo every</label><span><input id="intervalSeconds" type="number" min="1" max="86400" value="30" aria-label="Snapshot interval"> s</span></div>
+<div class="field"><span>Keep recording</span><span><input id="tailSeconds" type="number" min="3" max="60" value="10" aria-label="Post event duration"> s after</span></div></div>
+<button type="submit" class="primary">Save settings</button>
+</form>
+<p class="muted small">The white mark is the trigger level: when the bar passes it twice in a row, recording starts. Light changes (lamps, night vision) are ignored. Automatic clips last up to 5 minutes, manual ones up to 30.</p>
+</section>
+<section class="card"><h2>Camera</h2>
+<form id="renameForm" class="stack"><label class="muted small" for="cameraName">Name</label><div class="row"><input id="cameraName" type="text" maxlength="40" required class="grow" style="width:auto"><button type="submit">Rename</button></div></form>
+<p class="muted small" id="cameraInfo"></p>
+<button type="button" id="removeCamera" class="danger">Remove this camera</button>
+<details><summary>Add a camera</summary>
+<p class="muted small">Set up the new camera with its Android app using this server's address. When it tries to connect, it appears here.</p><div id="unknown"></div>
+<form id="addForm" class="stack"><label class="muted small" for="newUid">Camera ID</label><input id="newUid" type="text" pattern="[0-9A-Fa-f]{8,32}" required><label class="muted small" for="newName">Name</label><input id="newName" type="text" maxlength="40" required><button type="submit" class="primary">Add camera</button></form>
+</details>
+</section>
+</aside>
+<section class="card" id="filesCard"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Saved files</h2><span class="grow"></span><span class="muted small" id="storage"></span><button id="refreshFiles" type="button">↻ Refresh</button></div><div id="files"></div></section>
+</main>
+<footer>Storage has a quota. Daily cleanup removes the oldest videos above 75% of it; photos and unfinished recordings are kept. Recordings are saved on the server even with this page closed.</footer>
+<script>
+const byId=id=>document.getElementById(id),picture=byId('picture');
+async function request(path,options={}){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);try{const response=await fetch(path,{cache:'no-store',credentials:'same-origin',...options,signal:controller.signal});const body=await response.arrayBuffer();return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});}finally{clearTimeout(timeout);}}
+async function control(action,extra={}){const response=await request('control',{method:'POST',headers:{'Content-Type':'application/json','X-Camera-Control':'1'},body:JSON.stringify({action,...extra})});const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed');return data;}
+let messageTimer;
+function say(text,bad=false){const m=byId('message');m.textContent=text;m.className=bad?'bad':'';clearTimeout(messageTimer);if(text&&!bad)messageTimer=setTimeout(()=>{m.textContent='';},6000);}
+function report(error){say(error.message||String(error),true);}
+// Live video: one MJPEG connection; snapshots every 330 ms if the stream is refused (server allows 4 per camera).
+let mode='stream',retryAt=0,snapTimer=null,previous=null,wasLive=true;
+function forget(){if(previous){URL.revokeObjectURL(previous);previous=null;}}
+function startStream(){if(document.hidden)return;mode='stream';clearTimeout(snapTimer);picture.src='stream.mjpeg?t='+Date.now();forget();}
+function stopVideo(){clearTimeout(snapTimer);picture.removeAttribute('src');forget();}
+picture.onerror=()=>{if(mode!=='stream'||!picture.getAttribute('src'))return;mode='snapshot';retryAt=Date.now()+30000;snapshot();};
+async function snapshot(){if(mode!=='snapshot'||document.hidden)return;if(Date.now()>=retryAt)return startStream();
+try{const r=await request('snapshot.jpg?t='+Date.now());if(r.ok&&mode==='snapshot'){const next=URL.createObjectURL(await r.blob());picture.src=next;if(previous)URL.revokeObjectURL(previous);previous=next;}}catch(e){}
+snapTimer=setTimeout(snapshot,330);}
+let lastFrames=null,lastTime=0;
+async function status(){const badge=byId('badge');try{const r=await request('status.json');if(!r.ok)throw Error();const s=await r.json(),now=Date.now(),live=s.frame_age_seconds!==null&&s.frame_age_seconds<=3;
+let fps='';if(lastFrames!==null&&s.frames>=lastFrames&&now>lastTime){const v=(s.frames-lastFrames)*1000/(now-lastTime);fps=(v<10?v.toFixed(1):Math.round(v))+' fps · ';}lastFrames=s.frames;lastTime=now;
+badge.className='badge '+(live?'live':'down');byId('badgeText').textContent=live?'LIVE':s.connected?'NO VIDEO':'OFFLINE';byId('badgeInfo').textContent=live&&s.width?fps+s.width+'×'+s.height:'';
+byId('placeholder').hidden=live;byId('placeholder').textContent=s.connected?'Waiting for video…':'Camera offline · waiting for it to reconnect';
+if(live&&!wasLive&&mode==='stream')startStream();wasLive=live;
+}catch(e){badge.className='badge down';byId('badgeText').textContent='RECONNECTING';byId('badgeInfo').textContent='';wasLive=false;}}
+// Audio: G.711 µ-law packets from audio.json, scheduled on a Web Audio clock.
+let context=null,generation=0;
+const audioButton=byId('audioButton'),audioStatus=byId('audioStatus');
+function mulaw(byte){const v=(~byte)&255,m=((v&15)*8+132)<<(v>>4&7);return ((v&128)?132-m:m-132)/32768;}
+async function listen(ctx,token){let after=0,next=0,lastStamp=null,lastSize=0;
+while(token===generation){try{const r=await request('audio.json?after='+after);if(!r.ok)throw Error('Audio unavailable');const data=await r.json();if(token!==generation)return;
+if(data.latest<after){after=0;lastStamp=null;continue;}
+audioStatus.textContent=data.age_seconds===null||data.age_seconds>3?'Waiting for the microphone…':ctx.state==='running'?'Listening':'Audio paused';
+for(const p of data.packets){after=p.id;const raw=atob(p.data),buffer=ctx.createBuffer(1,raw.length,8000),samples=buffer.getChannelData(0);for(let i=0;i<raw.length;i++)samples[i]=mulaw(raw.charCodeAt(i));
+const gap=lastStamp===null?0:(((p.timestamp-lastStamp)>>>0)-lastSize)/8000;
+if(next<ctx.currentTime+0.02||next>ctx.currentTime+0.7||gap<0||gap>0.25)next=ctx.currentTime+0.12;else next+=gap;
+const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);source.start(next);next+=buffer.duration;lastStamp=p.timestamp;lastSize=raw.length;}
+}catch(e){if(token===generation)audioStatus.textContent='Audio reconnecting…';}await new Promise(resolve=>setTimeout(resolve,120));}}
+function audioLabel(on){audioButton.textContent=on?'🔊 Audio on':'🔇 Audio';audioButton.className=on?'lit':'';audioButton.setAttribute('aria-pressed',String(on));}
+audioButton.onclick=async()=>{if(context){generation++;const old=context;context=null;audioLabel(false);audioStatus.textContent='';await old.close();return;}
+try{const ctx=new (window.AudioContext||window.webkitAudioContext)();context=ctx;await ctx.resume();audioLabel(true);listen(ctx,++generation);}catch(e){context=null;audioStatus.textContent='Audio could not start';}};
+byId('fullscreenButton').onclick=()=>{const stage=byId('stage');if(document.fullscreenElement)document.exitFullscreen();else{const enter=stage.requestFullscreen||stage.webkitRequestFullscreen;if(enter)enter.call(stage);}};
+// Recording and detection
+let recording=false,settingsLoaded=false,lastFileSignature='',levels={motion:0,noise:-96};
+const scales={motion:[0,50,'motionPercent'],noise:[-80,0,'noiseDb']};
+function percent(kind,value){const [min,max]=scales[kind];return Math.max(0,Math.min(100,(value-min)*100/(max-min)));}
+function meters(){for(const kind of ['motion','noise']){const threshold=Number(byId(scales[kind][2]).value),value=levels[kind],fill=byId(kind+'Fill');
+fill.style.width=percent(kind,value)+'%';fill.classList.toggle('hot',value>=threshold);byId(kind+'Mark').style.left=percent(kind,threshold)+'%';byId(kind+'Row').classList.toggle('disabled',!byId(kind).checked);}}
+for(const id of ['motionPercent','noiseDb','motion','noise'])byId(id).oninput=meters;
+function clock(seconds){seconds=Math.max(0,Math.round(seconds));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
+byId('recordButton').onclick=async()=>{const button=byId('recordButton');button.disabled=true;try{await control(recording?'stop':'start');say(recording?'Recording stopped; the clip is being saved':'Recording started');await recordingStatus();}catch(e){report(e);}finally{button.disabled=false;}};
+byId('photoButton').onclick=async()=>{try{await control('photo');say('Photo saved');await files();}catch(e){report(e);}};
+byId('settingsForm').onsubmit=async event=>{event.preventDefault();try{await control('settings',{settings:{motion:byId('motion').checked,motion_percent:Number(byId('motionPercent').value),noise:byId('noise').checked,noise_db:Number(byId('noiseDb').value),interval:byId('interval').checked,interval_seconds:Number(byId('intervalSeconds').value),tail_seconds:Number(byId('tailSeconds').value)}});say('Settings saved');await recordingStatus();}catch(e){report(e);}};
+async function recordingStatus(){try{const response=await request('recording.json');if(!response.ok)throw Error('Recording status unavailable');const data=await response.json();recording=!!data.recording;
+const button=byId('recordButton');button.textContent=recording?'■ Stop':'⏺ Record';button.className=recording?'on':'primary';
+byId('recBadge').hidden=!recording;if(recording)byId('recTime').textContent=clock(data.recording.seconds);
+byId('recordStatus').textContent=recording?'Recording · '+data.recording.reason+' · '+clock(data.recording.seconds):data.encoding?'Saving '+data.encoding+' clip(s)…':'Ready';
+levels={motion:data.motion_percent,noise:data.noise_db};byId('motionValue').textContent=data.motion_percent+' %';byId('noiseValue').textContent=data.noise_db+' dB';
+byId('storage').textContent=bytes(data.storage_bytes)+' of '+bytes(data.storage_limit_bytes);if(data.error)say(data.error,true);
+if(!settingsLoaded){const s=data.settings;byId('motion').checked=s.motion;byId('noise').checked=s.noise;byId('interval').checked=s.interval;byId('motionPercent').value=s.motion_percent;byId('noiseDb').value=s.noise_db;byId('intervalSeconds').value=s.interval_seconds;byId('tailSeconds').value=s.tail_seconds;settingsLoaded=true;}
+meters();}catch(e){byId('recordStatus').textContent='Recording service reconnecting…';}}
+function bytes(value){return value>=1073741824?(value/1073741824).toFixed(1)+' GB':value>=1048576?(value/1048576).toFixed(1)+' MB':Math.round(value/1024)+' KB';}
+async function files(){try{const response=await request('files.json');if(!response.ok)throw Error('Saved files unavailable');const data=await response.json(),signature=JSON.stringify(data);if(signature===lastFileSignature)return;lastFileSignature=signature;const container=byId('files');container.replaceChildren();if(!data.length){container.textContent='No saved files yet.';container.className='muted';return;}container.className='';
+for(const file of data){const video=file.name.endsWith('.mp4'),row=document.createElement('div');row.className='file';const icon=document.createElement('span');icon.className='icon';icon.textContent=video?'🎬':'🖼';
+const text=document.createElement('div'),heading=document.createElement('h3'),meta=document.createElement('div');heading.textContent=new Date(file.start*1000).toLocaleString();meta.className='muted small';meta.textContent=[file.reason,bytes(file.bytes),file.duration_seconds?clock(file.duration_seconds):''].filter(Boolean).join(' · ');text.append(heading,meta);
+const actions=document.createElement('div');actions.className='actions';const preview=document.createElement('button');preview.type='button';preview.textContent='View';preview.onclick=()=>{const old=row.querySelector('video,img');if(old){old.remove();preview.textContent='View';return;}const media=document.createElement(video?'video':'img');media.src='files/'+encodeURIComponent(file.name);if(video){media.controls=true;media.preload='metadata';}else media.alt='Saved camera photo';row.append(media);preview.textContent='Close';};
+const download=document.createElement('a');download.className='button';download.href='files/'+encodeURIComponent(file.name);download.download=file.name;download.textContent='Download';
+const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Delete';remove.onclick=async()=>{if(!confirm('Delete this saved file?'))return;try{await control('delete',{name:file.name});await files();await recordingStatus();}catch(e){report(e);}};
+actions.append(preview,download,remove);row.append(icon,text,actions);container.append(row);}
+}catch(e){byId('files').textContent='Could not load saved files';}}
+byId('refreshFiles').onclick=()=>{lastFileSignature='';files();};
+// Cameras
+function home(){return location.pathname.replace(/cam\/[^/]+\/$/,'');}
+function cameraUrl(id){return home()+'cam/'+encodeURIComponent(id)+'/';}
+let cameraSignature='',gridTimer=null,cameraList=[];
+function renderCameras(data){const signature=JSON.stringify([data.cameras.map(c=>[c.id,c.name,c.live,!!c.recording,c.night_vision]),data.unknown.map(d=>d.uid),byId('grid').hidden]);if(signature===cameraSignature)return;cameraSignature=signature;cameraList=data.cameras;
+const bar=byId('cameraBar');bar.replaceChildren();for(const c of data.cameras){const link=document.createElement('a');link.href=cameraUrl(c.id);if(c.id===data.current){link.className='active';link.setAttribute('aria-current','page');}const dot=document.createElement('span');dot.className='dot'+(c.live?' live':'');dot.title=c.live?'Live':'Offline';link.append(dot,c.name+(c.recording?' ⏺':''));bar.append(link);}
+if(data.cameras.length>1){const all=document.createElement('button');all.type='button';all.textContent=byId('grid').hidden?'⊞ All cameras':'Hide all';all.onclick=()=>{toggleGrid();cameraSignature='';renderCameras(data);};bar.append(all);}
+const me=data.cameras.find(c=>c.id===data.current);if(me){byId('title').textContent=data.cameras.length>1?'Open ZIOT':me.name;document.title=me.name+' · Open ZIOT';if(document.activeElement!==byId('cameraName'))byId('cameraName').value=me.name;if(document.activeElement!==byId('nightVision'))byId('nightVision').value=me.night_vision===null||me.night_vision===undefined?'':String(me.night_vision);byId('cameraInfo').textContent=['ID '+me.uid,me.ip,me.firmware?'firmware '+me.firmware:'',me.width?me.width+'×'+me.height:''].filter(Boolean).join(' · ');}
+const unknown=byId('unknown');unknown.replaceChildren();for(const d of data.unknown){const row=document.createElement('div');row.className='unknown';const label=document.createElement('span');label.textContent='New camera '+d.uid+(d.ip?' · '+d.ip:'');const add=document.createElement('button');add.type='button';add.textContent='Use this ID';add.onclick=()=>{byId('newUid').value=d.uid;byId('newName').focus();};row.append(label,add);unknown.append(row);}
+if(data.unknown.length)unknown.closest('details').open=true;}
+function toggleGrid(){const grid=byId('grid');grid.hidden=!grid.hidden;clearTimeout(gridTimer);if(grid.hidden){grid.replaceChildren();return;}
+const tiles=cameraList.map(c=>{const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.alt=c.name;caption.textContent=c.name;figure.append(img,caption);figure.onclick=()=>{location.href=cameraUrl(c.id);};grid.append(figure);return {c,img,caption};});
+const refresh=async()=>{if(!document.hidden)for(const t of tiles){try{const r=await request(cameraUrl(t.c.id)+'snapshot.jpg?t='+Date.now());if(!r.ok)throw Error();const next=URL.createObjectURL(await r.blob());if(t.img.src.startsWith('blob:'))URL.revokeObjectURL(t.img.src);t.img.src=next;t.caption.textContent=t.c.name;}catch(e){t.caption.textContent=t.c.name+' · offline';}}if(!grid.hidden)gridTimer=setTimeout(refresh,1000);};refresh();}
+async function cameras(){const r=await request('cameras.json');if(!r.ok)throw Error();renderCameras(await r.json());}
+byId('renameForm').onsubmit=async event=>{event.preventDefault();try{await control('rename_camera',{name:byId('cameraName').value});say('Camera renamed');cameraSignature='';await cameras();}catch(e){report(e);}};
+byId('nightVision').onchange=async()=>{const value=byId('nightVision').value;if(value==='')return;try{await control('night_vision',{value:Number(value)});say('Night vision: '+['off','on','auto'][Number(value)]+'. The picture changes within a few seconds.');setTimeout(()=>{cameraSignature='';cameras().catch(()=>{});},3000);}catch(e){report(e);}};
+byId('removeCamera').onclick=async()=>{if(!confirm('Remove this camera? Its saved files stay on the server.'))return;try{await control('remove_camera');location.href=home();}catch(e){report(e);}};
+byId('addForm').onsubmit=async event=>{event.preventDefault();try{const added=await control('add_camera',{uid:byId('newUid').value.trim(),name:byId('newName').value});location.href=cameraUrl(added.id);}catch(e){report(e);}};
+// Polling pauses while the page is hidden (another tab, screen off): no requests, no video.
+function every(ms,job){const run=async()=>{if(!document.hidden){try{await job();}catch(e){}}setTimeout(run,ms);};run();}
+window.addEventListener('load',()=>{document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVideo();else{lastFrames=null;startStream();}});
+startStream();every(1000,status);every(1000,recordingStatus);every(10000,files);every(5000,cameras);},{once:true});
+</script></html>
