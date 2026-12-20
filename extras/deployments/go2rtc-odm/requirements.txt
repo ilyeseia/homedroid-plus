@@ -1,0 +1,1 @@
+# No Python packages needed; go2rtc is already installed at /usr/local/bin/go2rtc.
