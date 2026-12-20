@@ -24,3 +24,11 @@ command_line:
       command_state: "sh /usr/local/bin/service-power esphome state"
       value_template: "{{ value == 'on' }}"
       icon: mdi:chip
+  - switch:
+      name: Open ZIOT
+      unique_id: power_open_ziot
+      command_on: "sh /usr/local/bin/service-power open-ziot on"
+      command_off: "sh /usr/local/bin/service-power open-ziot off"
+      command_state: "sh /usr/local/bin/service-power open-ziot state"
+      value_template: "{{ value == 'on' }}"
+      icon: mdi:cctv

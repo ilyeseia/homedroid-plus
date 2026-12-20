@@ -1,6 +1,6 @@
 #!/bin/sh
 # On/off switch for memory-heavy services, used by Home Assistant's command_line switches.
-#   service-power <omniroute|freellmapi|esphome> <on|off|state>
+#   service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>
 # "off" leaves a flag file that the service's start script honours: Homedroid restarts the
 # deployment, which then waits idle; ESPHome's boot command (ha-start.sh) skips it.
 set -u
@@ -8,7 +8,8 @@ case "${1:-}" in
   omniroute)  FLAG=/etc/omniroute/disabled;  MATCH='omniroute\.mjs serve|^omniroute \(|/opt/omniroute/.*/esbuild' ;;
   freellmapi) FLAG=/etc/freellmapi/disabled; MATCH='^node server/dist/index\.js' ;;
   esphome)    FLAG=/root/esphome/disabled;   MATCH='esphome-device-builder' ;;
-  *) echo "usage: service-power <omniroute|freellmapi|esphome> <on|off|state>" >&2; exit 2 ;;
+  open-ziot)  FLAG=/etc/open-ziot/disabled;  MATCH='server/camera_service\.py' ;;
+  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>" >&2; exit 2 ;;
 esac
 case "${2:-}" in
   state) if [ -e "$FLAG" ]; then echo off; else echo on; fi ;;
@@ -23,5 +24,5 @@ case "${2:-}" in
     # Deployments notice within 10 s by themselves; ESPHome has no supervisor, so start it here.
     if [ "$1" = esphome ]; then sh /root/esphome/ha-start.sh > /dev/null 2>&1; fi
     true ;;
-  *) echo "usage: service-power <omniroute|freellmapi|esphome> <on|off|state>" >&2; exit 2 ;;
+  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>" >&2; exit 2 ;;
 esac
