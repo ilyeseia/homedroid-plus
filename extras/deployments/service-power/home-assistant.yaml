@@ -32,3 +32,21 @@ command_line:
       command_state: "sh /usr/local/bin/service-power open-ziot state"
       value_template: "{{ value == 'on' }}"
       icon: mdi:cctv
+  - switch:
+      name: n8n
+      unique_id: power_n8n
+      command_on: "sh /usr/local/bin/service-power n8n on"
+      command_off: "sh /usr/local/bin/service-power n8n off"
+      command_state: "sh /usr/local/bin/service-power n8n state"
+      value_template: "{{ value == 'on' }}"
+      command_timeout: 45
+      icon: mdi:graph-outline
+  - switch:
+      name: OpenCode
+      unique_id: power_opencode
+      command_on: "sh /usr/local/bin/service-power opencode on"
+      command_off: "sh /usr/local/bin/service-power opencode off"
+      command_state: "sh /usr/local/bin/service-power opencode state"
+      value_template: "{{ value == 'on' }}"
+      command_timeout: 45
+      icon: mdi:code-braces

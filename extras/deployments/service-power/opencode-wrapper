@@ -1,0 +1,7 @@
+#!/bin/sh
+# Off switch (Home Assistant -> service-power): hold "opencode serve" while the flag exists.
+# The real binary is opencode.real; a module update replaces this wrapper (the switch then has no effect).
+if [ "${1:-}" = serve ]; then
+  while [ -e /etc/opencode/disabled ]; do sleep 10; done
+fi
+exec /usr/local/bin/opencode.real "$@"

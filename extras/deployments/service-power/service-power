@@ -1,6 +1,6 @@
 #!/bin/sh
 # On/off switch for memory-heavy services, used by Home Assistant's command_line switches.
-#   service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>
+#   service-power <omniroute|freellmapi|esphome|open-ziot|opencode|n8n> <on|off|state>
 # "off" leaves a flag file that the service's start script honours: Homedroid restarts the
 # deployment, which then waits idle; ESPHome's boot command (ha-start.sh) skips it.
 set -u
@@ -9,14 +9,18 @@ case "${1:-}" in
   freellmapi) FLAG=/etc/freellmapi/disabled; MATCH='^node server/dist/index\.js' ;;
   esphome)    FLAG=/root/esphome/disabled;   MATCH='esphome-device-builder' ;;
   open-ziot)  FLAG=/etc/open-ziot/disabled;  MATCH='server/camera_service\.py' ;;
-  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>" >&2; exit 2 ;;
+  # Homedroid modules: a wrapper in front of their binary holds the start while the flag exists.
+  opencode)   FLAG=/etc/opencode/disabled;   MATCH='^/usr/local/bin/opencode(\.real)? serve' ;;
+  n8n)        FLAG=/storage/emulated/0/Homedroid/power/n8n.disabled; MATCH='^n8n start' ;;
+  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot|opencode|n8n> <on|off|state>" >&2; exit 2 ;;
 esac
 case "${2:-}" in
   state) if [ -e "$FLAG" ]; then echo off; else echo on; fi ;;
   off)
     mkdir -p "$(dirname "$FLAG")" && touch "$FLAG" || exit 1
     pkill -TERM -f "$MATCH"
-    sleep 3
+    # Let it shut down cleanly (n8n finishes running executions), but never wait more than 25 s.
+    i=0; while pgrep -f "$MATCH" > /dev/null && [ $i -lt 25 ]; do sleep 1; i=$((i + 1)); done
     pkill -KILL -f "$MATCH"
     true ;;
   on)
@@ -24,5 +28,5 @@ case "${2:-}" in
     # Deployments notice within 10 s by themselves; ESPHome has no supervisor, so start it here.
     if [ "$1" = esphome ]; then sh /root/esphome/ha-start.sh > /dev/null 2>&1; fi
     true ;;
-  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot> <on|off|state>" >&2; exit 2 ;;
+  *) echo "usage: service-power <omniroute|freellmapi|esphome|open-ziot|opencode|n8n> <on|off|state>" >&2; exit 2 ;;
 esac
