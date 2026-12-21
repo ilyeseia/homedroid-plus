@@ -9,6 +9,7 @@ Homedroid restarts a stopped deployment by itself, so stopping a process is not 
 | FreeLLMAPI | about 60–100 MB |
 | ESPHome Device Builder | about 90 MB |
 | Open ZIOT (camera receiver) | about 40 MB; the camera stops recording while off |
+| Teldra | about 110 MB |
 | n8n (module) | about 350–400 MB |
 | OpenCode (module) | about 85 MB |
 
@@ -17,9 +18,10 @@ from an ADB root shell) ignores the switch. Start services only through Homedroi
 
 ## How it works
 
-- `service-power <omniroute|freellmapi|esphome> <on|off|state>` keeps a flag file per service:
-  `/etc/omniroute/disabled`, `/etc/freellmapi/disabled`, `/root/esphome/disabled`, `/etc/open-ziot/disabled`.
-- **off** creates the flag, then stops the service's processes (TERM, then KILL after 3 s).
+- `service-power <omniroute|freellmapi|esphome|open-ziot|teldra|opencode|n8n> <on|off|state>` keeps a flag file per service:
+  `/etc/omniroute/disabled`, `/etc/freellmapi/disabled`, `/root/esphome/disabled`, `/etc/open-ziot/disabled`,
+  `/etc/teldra/disabled`; the modules are below.
+- **off** creates the flag, then stops the service's processes (TERM, then KILL after 25 s).
 - The deployments' `homedroid-start.sh` wait while the flag exists, so when Homedroid restarts them they sit
   idle in `sleep` and use almost no memory:
 
@@ -57,7 +59,7 @@ n8n can finish running executions; its Home Assistant switch has `command_timeou
 ## Install
 
 1. Copy `service-power` to `/usr/local/bin/service-power` in the Alpine rootfs and make it executable.
-2. Add the flag check to each service's start script (already in `../omniroute`, `../freellmapi` and `../../open-ziot/homedroid`).
+2. Add the flag check to each service's start script (already in `../omniroute`, `../freellmapi`, `../teldra` and `../../open-ziot/homedroid`).
 3. Append `home-assistant.yaml` to Home Assistant's `configuration.yaml` (it must not already have a
    top-level `command_line:`; merge the list if it does), check the configuration, restart Home Assistant.
 

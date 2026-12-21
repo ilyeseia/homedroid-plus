@@ -50,3 +50,12 @@ command_line:
       value_template: "{{ value == 'on' }}"
       command_timeout: 45
       icon: mdi:code-braces
+  - switch:
+      name: Teldra
+      unique_id: power_teldra
+      command_on: "sh /usr/local/bin/service-power teldra on"
+      command_off: "sh /usr/local/bin/service-power teldra off"
+      command_state: "sh /usr/local/bin/service-power teldra state"
+      value_template: "{{ value == 'on' }}"
+      command_timeout: 45
+      icon: mdi:cloud-outline
