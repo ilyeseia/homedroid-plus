@@ -1,0 +1,9 @@
+#!/bin/sh
+# Off switch (Home Assistant -> service-power): hold "n8n start" while the flag exists; every other use of
+# node passes straight through. The real binary is node.real; an image update replaces this wrapper.
+if [ "${2:-}" = start ]; then
+  case "${1:-}" in */n8n/bin/n8n)
+    while [ -e /storage/emulated/0/Homedroid/power/n8n.disabled ]; do sleep 10; done ;;
+  esac
+fi
+exec /usr/local/bin/node.real "$@"

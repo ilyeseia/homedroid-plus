@@ -3,6 +3,8 @@
 # Live data stays on internal storage; an encrypted copy of the DB goes to Tele2Drive when it is installed.
 set -eu
 umask 077
+# Off switch (Home Assistant -> service-power): stay idle, using no memory, while this file exists.
+while [ -e /etc/freellmapi/disabled ]; do sleep 10; done
 cd "$(dirname "$0")/app"   # the image's /app; the root is left to Homedroid's npm install
 
 DATA=/var/lib/freellmapi   # SQLite DB, outside the checkout: a redeploy cleans the project folder

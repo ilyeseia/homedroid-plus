@@ -4,6 +4,8 @@
 # 127.0.0.1:$PORT only, reachable over Tailscale. Config is generated once, then edited by hand.
 set -eu
 umask 077
+# Off switch (Home Assistant -> service-power): stay idle, using no memory, while this file exists.
+while [ -e /etc/open-ziot/disabled ]; do sleep 10; done
 cd "$(dirname "$0")"
 
 ETC=/etc/open-ziot
