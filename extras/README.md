@@ -13,7 +13,7 @@ supervisor runs and restarts. Nothing here changes the Homedroid app itself.
 | [`deployments/omniroute/`](deployments/omniroute/) | Start script for OmniRoute 3.8.55 + `t2d-backup.mjs`, an hourly AES-256-GCM encrypted database backup to a WebDAV store |
 | [`deployments/searxng/`](deployments/searxng/) | Start script for SearXNG, Python wheels installed offline |
 | [`deployments/teldra/`](deployments/teldra/) | Start script and packaging steps for Teldra 3.15.0 (Telegram and Google Drive web panel) |
-| [`deployments/service-power/`](deployments/service-power/) | On/off switches in Home Assistant for OmniRoute, FreeLLMAPI, ESPHome, open-ziot, Teldra, n8n and OpenCode, to free memory; "off" survives restarts |
+| [`deployments/service-power/`](deployments/service-power/) | On/off switches in Home Assistant for OmniRoute, FreeLLMAPI, ESPHome, open-ziot, Teldra, n8n, OpenCode and Node-RED, to free memory; "off" survives restarts |
 | [`deployments/onvif-specs/`](deployments/onvif-specs/) | Small server for reading the ONVIF specifications (renders the DocBook XML with lxml) |
 
 ## Conventions shared by all deployments

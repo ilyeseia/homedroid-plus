@@ -12,13 +12,14 @@ Homedroid restarts a stopped deployment by itself, so stopping a process is not 
 | Teldra | about 110 MB |
 | n8n (module) | about 350–400 MB |
 | OpenCode (module) | about 85 MB |
+| Node-RED (module) | about 110–160 MB; its flows stop while off |
 
 Only processes Home Assistant's user started can be stopped from it: a copy started as root (for example
 from an ADB root shell) ignores the switch. Start services only through Homedroid or the switch.
 
 ## How it works
 
-- `service-power <omniroute|freellmapi|esphome|open-ziot|teldra|opencode|n8n> <on|off|state>` keeps a flag file per service:
+- `service-power <omniroute|freellmapi|esphome|open-ziot|teldra|opencode|n8n|node-red> <on|off|state>` keeps a flag file per service:
   `/etc/omniroute/disabled`, `/etc/freellmapi/disabled`, `/root/esphome/disabled`, `/etc/open-ziot/disabled`,
   `/etc/teldra/disabled`; the modules are below.
 - **off** creates the flag, then stops the service's processes (TERM, then KILL after 25 s).
@@ -39,7 +40,7 @@ from an ADB root shell) ignores the switch. Start services only through Homedroi
 
 - **state** prints `on` or `off` from the flag, which Home Assistant polls every 30 s.
 
-## Modules (n8n, OpenCode)
+## Modules (n8n, OpenCode, Node-RED)
 
 Homedroid modules start from a script baked into the app, and the dashboard's own module stop restarts the
 whole Homedroid server, so a switch cannot use either. Instead a small wrapper replaces the module's binary
@@ -49,12 +50,13 @@ and holds only the service start while the flag exists; every other call passes 
 |---|---|---|---|
 | OpenCode (Alpine rootfs) | `/usr/local/bin/opencode` ← `opencode-wrapper` | `opencode.real` | `/etc/opencode/disabled` |
 | n8n (`images/n8n-server`) | `/usr/local/bin/node` ← `n8n-node-wrapper` | `node.real` | `/storage/emulated/0/Homedroid/power/n8n.disabled` |
+| Node-RED (`images/node-red-server`) | `/usr/local/bin/node` ← `node-red-node-wrapper` | `node.real` | `/storage/emulated/0/Homedroid/power/node-red.disabled` |
 
-n8n's flag lives on shared storage because that is the one folder both Home Assistant and the n8n image
-can see. Install each wrapper by renaming the binary to `*.real` and putting the wrapper in its place
+The n8n and Node-RED flags live on shared storage because that is the one folder both Home Assistant and
+those images can see. Install each wrapper by renaming the binary to `*.real` and putting the wrapper in its place
 (owned by the app user, mode 755). A module update replaces the wrapper: the module keeps working, the
 switch silently stops working until the wrapper is put back. `off` waits up to 25 s after SIGTERM, so
-n8n can finish running executions; its Home Assistant switch has `command_timeout: 45`.
+n8n can finish running executions; the module switches have `command_timeout: 45`.
 
 ## Install
 

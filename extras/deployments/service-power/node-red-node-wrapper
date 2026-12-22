@@ -1,0 +1,7 @@
+#!/bin/sh
+# Off switch (Home Assistant -> service-power): hold Node-RED's start while the flag exists; every other use of
+# node passes straight through. The real binary is node.real; an image update replaces this wrapper.
+if [ "${1:-}" = node_modules/node-red/red.js ]; then
+  while [ -e /storage/emulated/0/Homedroid/power/node-red.disabled ]; do sleep 10; done
+fi
+exec /usr/local/bin/node.real "$@"
