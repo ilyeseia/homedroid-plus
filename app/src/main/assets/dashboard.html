@@ -3000,7 +3000,6 @@ function renderSvcRegStatus(registry) {
     </div>`;
 
   // Render services table
-  const services = registry.services || [];
   $('#svcRegServices').innerHTML = services.length ? services.map(s => `
     <div class="card mod">
       <div class="mod-head">
@@ -3192,111 +3191,6 @@ function renderSvcRegCreateDialog() {
   });
 }
 
-// Wire up Service Registry actions
-{
-  INP.svcRegCreate = async () => {
-    const service = await renderSvcRegCreateDialog();
-    if (!service) return;
-    run(api('services/registry/register', {method: 'POST', body: service}), 'Registering service');
-  };
-
-  INP.svcRegDelete = async b => {
-    const r = await ask({title: 'Delete service?', confirm: 'Delete', danger: true, text: 'This will permanently remove the service from the registry.'});
-    if (r) run(api(`services/registry/service/${b.dataset.id}/unregister`, {method: 'POST'}), 'Deleting service');
-  };
-
-  INP.svcRegRefresh = async () => { await renderServiceRegistry(); toast('Refreshed'); };
-
-  // Port allocation
-  INP.svcRegAllocatePort = async () => run(api('services/registry/port/allocate', {method: 'GET'}), 'Allocating port');
-}
-
-// Kiri Installer actions
-{
-  INP.kiriInstallCheck = async () => {
-    const result = await api('kiri/install/check', {method: 'POST'});
-    renderKiriInstallCompat(result);
-  };
-
-  INP.kiriInstallRun = async () => {
-    run(api('kiri/install/run', {method: 'POST'}), 'Installing Kiri');
-  };
-
-  INP.kiriInstallUninstall = async () => {
-    const r = await ask({title: 'Uninstall Kiri?', confirm: 'Uninstall', danger: true, text: 'This will remove the Kiri binary and configuration.'});
-    if (r) run(api('kiri/install/uninstall', {method: 'POST'}), 'Uninstalling Kiri');
-  };
-
-  INP.kiriInstallRefresh = async () => { await renderKiriInstaller(); toast('Refreshed'); };
-}
-// Status actions
-INP.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
-  INP.kiriStop = async () => run(api('kiri/stop', {method: 'POST'}), 'Stopping Kiri');
-  INP.kiriRestart = async () => run(api('kiri/restart', {method: 'POST'}), 'Restarting Kiri');
-  INP.kiriRefresh = async () => { await renderKiri(); toast('Refreshed'); };
-
-  // Container actions
-  INP.kiriCreateContainer = async () => {
-    const spec = await renderKiriCreateContainerDialog();
-    if (!spec) return;
-    run(api('kiri/container/create', {method: 'POST', body: spec}), 'Creating container');
-  };
-  INP.kiriStartContainer = async b => run(api(`kiri/container/start`, {method: 'POST', body: {id: b.dataset.id}}), 'Starting container');
-  INP.kiriStopContainer = async b => run(api(`kiri/container/stop`, {method: 'POST', body: {id: b.dataset.id}}), 'Stopping container');
-  INP.kiriRemoveContainer = async b => {
-    const r = await ask({title: 'Remove container?', confirm: 'Remove', danger: true, text: 'This will stop and delete the container. Data inside will be lost unless it uses a volume.'});
-    if (r) run(api(`kiri/container/remove`, {method: 'POST', body: {id: b.dataset.id}}), 'Removing container');
-  };
-  INP.kiriContainerLogs = async b => {
-    const dlg = $('#modal'), form = $('#modalForm');
-    form.innerHTML = `
-      <div class="dlg-head"><h3 id="modalTitle">Container Logs</h3></div>
-      <div class="dlg-body"><pre class="mono" id="kiriLogOutput" style="max-height:400px;overflow:auto"></pre></div>
-      <div class="dlg-foot"><button class="btn" value="ok">Close</button></div>`;
-    dlg.showModal();
-    const out = $('#kiriLogOutput');
-    const load = async () => {
-      try { const r = await api(`kiri/container/${b.dataset.id}/logs?tail=200`); out.textContent = r.logs?.join('\n') || 'No logs'; }
-      catch (e) { out.textContent = 'Error: ' + e.message; }
-    };
-    await load();
-    setInterval(load, 3000);
-    form.onsubmit = e => { e.preventDefault(); dlg.close(); };
-  };
-
-  // Image actions
-  INP.kiriPullImage = async () => {
-    const ref = await renderKiriImagePullDialog();
-    if (ref) run(api('kiri/image/pull', {method: 'POST', body: {ref}}), 'Pulling image');
-  };
-  INP.kiriRemoveImage = async b => {
-    const r = await ask({title: 'Remove image?', confirm: 'Remove', danger: true, text: 'This will delete the image from local storage.'});
-    if (r) run(api(`kiri/image/remove`, {method: 'POST', body: {name: b.dataset.id}}), 'Removing image');
-  };
-
-  // Compose import (placeholder)
-  INP.kiriImportCompose = async () => toast('Compose import not yet implemented', true);
-}
-
-// Kiri Installer actions
-{
-  INP.kiriInstallCheck = async () => {
-    const result = await api('kiri/install/check', {method: 'POST'});
-    renderKiriInstallCompat(result);
-  };
-
-  INP.kiriInstallRun = async () => {
-    run(api('kiri/install/run', {method: 'POST'}), 'Installing Kiri');
-  };
-
-  INP.kiriInstallUninstall = async () => {
-    const r = await ask({title: 'Uninstall Kiri?', confirm: 'Uninstall', danger: true, text: 'This will remove the Kiri binary and configuration.'});
-    if (r) run(api('kiri/install/uninstall', {method: 'POST'}), 'Uninstalling Kiri');
-  };
-
-  INP.kiriInstallRefresh = async () => { await renderKiriInstaller(); toast('Refreshed'); };
-}
-}
 const findMod = id => [...modules.core, ...modules.apps].find(x => x.id === id);
 function libraryCheck(x) {
   if (!x.storageLabel) return [];
@@ -4953,6 +4847,94 @@ document.addEventListener('click', e => {
   e.preventDefault();
   ACT[t.dataset.act]?.(t, e);
 });
+
+// Wire up Service Registry actions
+{
+  ACT.svcRegCreate = async () => {
+    const service = await renderSvcRegCreateDialog();
+    if (!service) return;
+    run(api('services/registry/register', {method: 'POST', body: service}), 'Registering service');
+  };
+
+  ACT.svcRegDelete = async b => {
+    const r = await ask({title: 'Delete service?', confirm: 'Delete', danger: true, text: 'This will permanently remove the service from the registry.'});
+    if (r) run(api(`services/registry/service/${b.dataset.id}/unregister`, {method: 'POST'}), 'Deleting service');
+  };
+
+  ACT.svcRegRefresh = async () => { await renderServiceRegistry(); toast('Refreshed'); };
+
+  // Port allocation
+  ACT.svcRegAllocatePort = async () => run(api('services/registry/port/allocate', {method: 'GET'}), 'Allocating port');
+}
+
+// Kiri Installer actions
+{
+  ACT.kiriInstallCheck = async () => {
+    const result = await api('kiri/install/check', {method: 'POST'});
+    renderKiriInstallCompat(result);
+  };
+
+  ACT.kiriInstallRun = async () => {
+    run(api('kiri/install/run', {method: 'POST'}), 'Installing Kiri');
+  };
+
+  ACT.kiriInstallUninstall = async () => {
+    const r = await ask({title: 'Uninstall Kiri?', confirm: 'Uninstall', danger: true, text: 'This will remove the Kiri binary and configuration.'});
+    if (r) run(api('kiri/install/uninstall', {method: 'POST'}), 'Uninstalling Kiri');
+  };
+
+  ACT.kiriInstallRefresh = async () => { await renderKiriInstaller(); toast('Refreshed'); };
+}
+
+// Status actions
+{
+  ACT.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
+  ACT.kiriStop = async () => run(api('kiri/stop', {method: 'POST'}), 'Stopping Kiri');
+  ACT.kiriRestart = async () => run(api('kiri/restart', {method: 'POST'}), 'Restarting Kiri');
+  ACT.kiriRefresh = async () => { await renderKiri(); toast('Refreshed'); };
+
+  // Container actions
+  ACT.kiriCreateContainer = async () => {
+    const spec = await renderKiriCreateContainerDialog();
+    if (!spec) return;
+    run(api('kiri/container/create', {method: 'POST', body: spec}), 'Creating container');
+  };
+  ACT.kiriStartContainer = async b => run(api(`kiri/container/start`, {method: 'POST', body: {id: b.dataset.id}}), 'Starting container');
+  ACT.kiriStopContainer = async b => run(api(`kiri/container/stop`, {method: 'POST', body: {id: b.dataset.id}}), 'Stopping container');
+  ACT.kiriRemoveContainer = async b => {
+    const r = await ask({title: 'Remove container?', confirm: 'Remove', danger: true, text: 'This will stop and delete the container. Data inside will be lost unless it uses a volume.'});
+    if (r) run(api(`kiri/container/remove`, {method: 'POST', body: {id: b.dataset.id}}), 'Removing container');
+  };
+  ACT.kiriContainerLogs = async b => {
+    const dlg = $('#modal'), form = $('#modalForm');
+    form.innerHTML = `
+      <div class="dlg-head"><h3 id="modalTitle">Container Logs</h3></div>
+      <div class="dlg-body"><pre class="mono" id="kiriLogOutput" style="max-height:400px;overflow:auto"></pre></div>
+      <div class="dlg-foot"><button class="btn" value="ok">Close</button></div>`;
+    dlg.showModal();
+    const out = $('#kiriLogOutput');
+    const load = async () => {
+      try { const r = await api(`kiri/container/${b.dataset.id}/logs?tail=200`); out.textContent = r.logs?.join('\n') || 'No logs'; }
+      catch (e) { out.textContent = 'Error: ' + e.message; }
+    };
+    await load();
+    setInterval(load, 3000);
+    form.onsubmit = e => { e.preventDefault(); dlg.close(); };
+  };
+
+  // Image actions
+  ACT.kiriPullImage = async () => {
+    const ref = await renderKiriImagePullDialog();
+    if (ref) run(api('kiri/image/pull', {method: 'POST', body: {ref}}), 'Pulling image');
+  };
+  ACT.kiriRemoveImage = async b => {
+    const r = await ask({title: 'Remove image?', confirm: 'Remove', danger: true, text: 'This will delete the image from local storage.'});
+    if (r) run(api(`kiri/image/remove`, {method: 'POST', body: {name: b.dataset.id}}), 'Removing image');
+  };
+
+  // Compose import (placeholder)
+  ACT.kiriImportCompose = async () => toast('Compose import not yet implemented', true);
+}
 
 // ---- Appearance ------------------------------------------------------------------------
 // Applies the saved preferences (theme, layout, fonts, navigation, OLED care) to the page and keeps
@@ -8287,7 +8269,6 @@ INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = 
 registerPage('repeater', renderRepeater, 3000);
 registerPage('kiri', renderKiri, 5000);
 registerPage('services-registry', renderServiceRegistry, 5000);
-registerPage('kiri-installer', renderKiriInstaller, 0);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
