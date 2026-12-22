@@ -59,3 +59,12 @@ command_line:
       value_template: "{{ value == 'on' }}"
       command_timeout: 45
       icon: mdi:cloud-outline
+  - switch:
+      name: Node-RED
+      unique_id: power_node_red
+      command_on: "sh /usr/local/bin/service-power node-red on"
+      command_off: "sh /usr/local/bin/service-power node-red off"
+      command_state: "sh /usr/local/bin/service-power node-red state"
+      value_template: "{{ value == 'on' }}"
+      command_timeout: 45
+      icon: mdi:sitemap
