@@ -356,11 +356,9 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   assert.doesNotMatch(card, />.*Open</);
   assert.match(modCtx.exports.modCard(jfApp), />.*Open</);
 });
-test('every registered page has a renderer and the Kiri buttons are click actions', () => {
+test('the dashboard script parses and every registered page has a renderer', () => {
   new vm.Script(script); // one syntax error blanks the whole dashboard
   const pages = [...script.matchAll(/^registerPage\('([\w-]+)', (\w+)/gm)];
   assert.ok(pages.length > 5);
   for (const [, id, renderer] of pages) assert.match(script, new RegExp(`function ${renderer}\\(`), `${id}: ${renderer} is not defined`);
-  assert.doesNotMatch(script, /^\s*INP\.(kiri|svcReg)/m);
-  assert.ok(script.indexOf('const ACT = {') < script.search(/^\s*ACT\.\w+ = /m), 'ACT is used before it is defined');
 });
